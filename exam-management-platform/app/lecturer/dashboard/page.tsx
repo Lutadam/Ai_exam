@@ -22,7 +22,7 @@ import {
 import Link from 'next/link';
 import {
   fetchLecturerDashboard,
-  deleteExamWithAuth,
+  deleteExam,
 } from '@/services/lecturer/lecturerService';
 
 export default function LecturerDashboard() {
@@ -54,14 +54,13 @@ export default function LecturerDashboard() {
   }, []);
 
   const handleDelete = async (examId: number) => {
-    const username = prompt('Confirm lecturer username:') || '';
-    const password = prompt('Enter password:') || '';
+    if (!confirm('Are you sure you want to delete this exam?')) return;
     try {
-      await deleteExamWithAuth(examId, username, password);
+      await deleteExam(examId);
       setExams(prev => prev.filter(e => e.ExamId !== examId));
       alert('Exam deleted successfully');
     } catch (error) {
-      alert('Invalid credentials or failed to delete');
+      alert('Failed to delete exam');
     }
   };
 

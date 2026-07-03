@@ -1,3 +1,5 @@
+import { apiFetch } from "@/lib/api-client";
+
 export type User = {
   UserId: number;
   Username: string;
@@ -11,13 +13,13 @@ export type Role = {
 };
 
 export async function fetchUsers(): Promise<User[]> {
-  const res = await fetch("http://localhost:8000/admin/users");
+  const res = await apiFetch("/admin/users");
   if (!res.ok) throw new Error("Failed to fetch users");
   return res.json();
 }
 
 export async function fetchRoles(): Promise<Role[]> {
-  const res = await fetch("http://localhost:8000/admin/roles");
+  const res = await apiFetch("/admin/roles");
   if (!res.ok) throw new Error("Failed to fetch roles");
   return res.json();
 }
@@ -28,11 +30,8 @@ export async function updateUser(user: {
   Password?: string;
   UserRoleId: number;
 }) {
-  const res = await fetch(`http://localhost:8000/admin/users/${user.UserId}`, {
+  const res = await apiFetch(`/admin/users/${user.UserId}`, {
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-    },
     body: JSON.stringify(user),
   });
   if (!res.ok) {
@@ -43,22 +42,17 @@ export async function updateUser(user: {
 }
 
 export async function createUser(user: { Username: string; Password: string; UserRoleId: number }) {
-  const res = await fetch("http://localhost:8000/admin/users", {
+  const res = await apiFetch("/admin/users", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(user),
   });
   if (!res.ok) throw new Error("Failed to create user");
   return res.json();
 }
 
-export async function deleteUser(userId: number, credentials: { username: string; password: string }) {
-  const response = await fetch(`http://localhost:8000/admin/users/${userId}/delete`, {
+export async function deleteUser(userId: number) {
+  const response = await apiFetch(`/admin/users/${userId}/delete`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(credentials),
   });
 
   if (!response.ok) {

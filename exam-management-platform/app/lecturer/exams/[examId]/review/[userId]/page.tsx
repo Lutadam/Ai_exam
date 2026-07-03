@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { AlertCircle, CheckCircle } from 'lucide-react';
 import Link from 'next/link';
+import { apiFetch } from '@/lib/api-client';
 
 export default function ReviewStudentPage() {
   const { examId, userId } = useParams();
@@ -200,8 +201,8 @@ export default function ReviewStudentPage() {
       <Button
         className="mt-4 bg-black text-white hover:bg-gray-800"
         onClick={async () => {
-          await fetch(
-            `http://localhost:8000/lecturer/exams/${examId}/review/${userId}/finalize`,
+          await apiFetch(
+            `/lecturer/exams/${examId}/review/${userId}/finalize`,
             { method: 'PUT' }
           );
           alert('Exam review finalized!');

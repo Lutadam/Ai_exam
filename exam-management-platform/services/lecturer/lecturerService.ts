@@ -1,3 +1,5 @@
+import { apiFetch } from "@/lib/api-client"
+
 // ======================= Interfaces =======================
 
 export interface ExamPayload {
@@ -18,7 +20,7 @@ export interface QuestionPayload {
 // ======================= Dashboard =======================
 
 export async function fetchLecturerDashboard() {
-  const res = await fetch("http://localhost:8000/lecturer/exams")
+  const res = await apiFetch("/lecturer/exams")
   if (!res.ok) throw new Error("Failed to fetch dashboard data")
   return res.json()
 }
@@ -26,9 +28,8 @@ export async function fetchLecturerDashboard() {
 // ======================= Exam CRUD =======================
 
 export async function createExam(payload: ExamPayload): Promise<{ examId: number }> {
-  const res = await fetch("http://localhost:8000/lecturer/exams", {
+  const res = await apiFetch("/lecturer/exams", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   })
 
@@ -41,7 +42,7 @@ export async function createExam(payload: ExamPayload): Promise<{ examId: number
 }
 
 export async function fetchExamById(examId: number) {
-  const res = await fetch(`http://localhost:8000/lecturer/exams/${examId}`)
+  const res = await apiFetch(`/lecturer/exams/${examId}`)
   if (!res.ok) throw new Error("Failed to fetch exam")
   return res.json()
 }
@@ -52,25 +53,22 @@ export async function updateExam(examId: number, data: {
   duration: number
   status: string
 }) {
-  const res = await fetch(`http://localhost:8000/lecturer/exams/${examId}`, {
+  const res = await apiFetch(`/lecturer/exams/${examId}`, {
     method: "PUT",
-    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
   })
   if (!res.ok) throw new Error("Failed to update exam")
   return res.json()
 }
 
-export async function deleteExamWithAuth(examId: number, username: string, password: string) {
-  const res = await fetch(`http://localhost:8000/lecturer/exams/${examId}/delete`, {
+export async function deleteExam(examId: number) {
+  const res = await apiFetch(`/lecturer/exams/${examId}/delete`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username, password }),
   })
 
   if (!res.ok) {
     const error = await res.json().catch(() => ({}))
-    throw new Error(error?.error || "Invalid credentials or failed to delete exam")
+    throw new Error(error?.error || error?.detail || "Failed to delete exam")
   }
 
   return res.json()
@@ -80,9 +78,8 @@ export async function deleteExamWithAuth(examId: number, username: string, passw
 // ======================= Question CRUD =======================
 
 export async function addQuestionsToExam(examId: number, questions: QuestionPayload[]) {
-  const res = await fetch(`http://localhost:8000/lecturer/exams/${examId}/questions`, {
+  const res = await apiFetch(`/lecturer/exams/${examId}/questions`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(questions),
   })
 
@@ -95,9 +92,8 @@ export async function addQuestionsToExam(examId: number, questions: QuestionPayl
 }
 
 export async function updateExamQuestions(examId: number, questions: QuestionPayload[]) {
-  const res = await fetch(`http://localhost:8000/lecturer/exams/${examId}/questions`, {
+  const res = await apiFetch(`/lecturer/exams/${examId}/questions`, {
     method: "PUT",
-    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(questions),
   })
 
@@ -106,7 +102,7 @@ export async function updateExamQuestions(examId: number, questions: QuestionPay
 }
 
 export async function deleteQuestionFromExam(questionId: number) {
-  const res = await fetch(`http://localhost:8000/lecturer/questions/${questionId}`, {
+  const res = await apiFetch(`/lecturer/questions/${questionId}`, {
     method: "DELETE",
   })
 
@@ -115,7 +111,7 @@ export async function deleteQuestionFromExam(questionId: number) {
 }
 
 export async function fetchExamQuestions(examId: number) {
-  const res = await fetch(`http://localhost:8000/lecturer/exams/${examId}/questions`)
+  const res = await apiFetch(`/lecturer/exams/${examId}/questions`)
   if (!res.ok) throw new Error("Failed to fetch questions")
   return res.json()
 }
@@ -123,7 +119,7 @@ export async function fetchExamQuestions(examId: number) {
 // ======================= Modules =======================
 
 export async function fetchModules(): Promise<{ ModuleId: number; ModuleName: string }[]> {
-  const res = await fetch("http://localhost:8000/modules")
+  const res = await apiFetch("/modules")
   if (!res.ok) throw new Error("Failed to fetch modules")
 
   const data = await res.json()
@@ -133,9 +129,7 @@ export async function fetchModules(): Promise<{ ModuleId: number; ModuleName: st
 // ======================= Exam Results =======================
 
 export async function fetchExamResults(examId: number) {
-  const res = await fetch(
-    `http://localhost:8000/lecturer/exams/${examId}/results`
-  );
+  const res = await apiFetch(`/lecturer/exams/${examId}/results`)
   if (!res.ok) throw new Error('Failed to fetch exam results');
   return res.json();
 }
@@ -166,9 +160,7 @@ export async function fetchStudentExamForReview(
   examId: number,
   userId: number
 ): Promise<StudentExamInfo> {
-  const res = await fetch(
-    `http://localhost:8000/lecturer/exams/${examId}/review/${userId}`
-  );
+  const res = await apiFetch(`/lecturer/exams/${examId}/review/${userId}`)
   if (!res.ok) throw new Error('Failed to fetch student exam for review');
   return res.json();
 }
@@ -183,13 +175,12 @@ export async function updateStudentQuestionReview(
   secondScore?: number,
   secondFeedback?: string
 ) {
-  const res = await fetch(
-    `http://localhost:8000/lecturer/exams/${examId}/review/${userId}/question/${stdAnswerId}`,
+  const res = await apiFetch(
+    `/lecturer/exams/${examId}/review/${userId}/question/${stdAnswerId}`,
     {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ 
-        Score: score, 
+      body: JSON.stringify({
+        Score: score,
         Feedback: feedback,
         SecondScore: secondScore,
         SecondFeedback: secondFeedback

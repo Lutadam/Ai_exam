@@ -10,7 +10,6 @@ import {
   User,
   Role,
 } from "@/services/admin/userService";
-import { getUserSession } from "@/services/authService";
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { useRouter } from "next/navigation";
@@ -98,17 +97,10 @@ export default function AdminUsersPage() {
   }
 
   async function handleDeleteUser(userId: number) {
-    const user = getUserSession();
-    if (!user) {
-      alert("Not authenticated");
-      return;
-    }
-
-    const password = prompt("Enter your password to confirm deletion:");
-    if (!password) return;
+    if (!confirm("Are you sure you want to delete this user?")) return;
 
     try {
-      await deleteUser(userId, { username: user.username, password });
+      await deleteUser(userId);
       const updatedUsers = await fetchUsers();
       setUsers(updatedUsers);
     } catch (err: any) {

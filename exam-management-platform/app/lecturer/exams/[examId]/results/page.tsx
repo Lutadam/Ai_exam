@@ -25,6 +25,7 @@ import Link from 'next/link';
 import { NavigationMenu } from '@/components/ui/navigation-menu';
 import { BackNavigationBar } from '@/components/back-navigation-bar';
 import { HeaderNavigation } from '@/components/header-navigation';
+import { apiFetch } from '@/lib/api-client';
 
 type Result = {
   studentName: string;
@@ -46,9 +47,7 @@ export default function ExamResultsPage() {
   useEffect(() => {
     const fetchResults = async () => {
       try {
-        const res = await fetch(
-          `http://localhost:8000/lecturer/exams/${examId}/results`
-        );
+        const res = await apiFetch(`/lecturer/exams/${examId}/results`);
         if (!res.ok) throw new Error('Failed to fetch exam results');
         const data = await res.json();
         setResults(data.results || []);

@@ -5,6 +5,7 @@ export type LoginPayload = {
 }
 
 export type LoginResponse = {
+  accessToken: string
   userId: number
   username: string
   role: "Admin" | "Teacher" | "Student"
