@@ -1,9 +1,5 @@
-from db.mysql_connect import get_connection
+from db.query_helpers import fetch_all
+
 
 def get_all_roles():
-    conn = get_connection()
-    cursor = conn.cursor(dictionary=True)
-    cursor.execute("SELECT UserRoleId, UserRole FROM userrole")
-    roles = cursor.fetchall()
-    conn.close()
-    return roles
+    return fetch_all("SELECT UserRoleId, UserRole FROM userrole")

@@ -1,5 +1,8 @@
-from fastapi import FastAPI
+import traceback
+
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from api.auth_routes import router as auth_router
 from api.lecturer_routes import router as lecturer_router
 from api.admin_routes import router as admin_router
@@ -30,3 +33,11 @@ app.include_router(student_router)
 app.include_router(student_exam_router)
 app.include_router(student_result_router)
 app.include_router(lecturer_review_router)
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    """Replaces the try/except-then-HTTPException(500) block every route used to repeat."""
+    print(f"[ERROR] Unhandled exception on {request.method} {request.url.path}:")
+    traceback.print_exc()
+    return JSONResponse(status_code=500, content={"detail": str(exc)})

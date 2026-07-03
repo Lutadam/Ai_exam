@@ -1,30 +1,17 @@
-from db.mysql_connect import get_connection
+from db.query_helpers import fetch_all, execute
+
 
 def get_all_modules():
-    conn = get_connection()
-    cursor = conn.cursor(dictionary=True)
-    cursor.execute("SELECT * FROM module")
-    modules = cursor.fetchall()
-    conn.close()
-    return modules
+    return fetch_all("SELECT * FROM module")
+
 
 def create_module(module_name: str):
-    conn = get_connection()
-    cursor = conn.cursor()
-    cursor.execute("INSERT INTO module (ModuleName) VALUES (%s)", (module_name,))
-    conn.commit()
-    conn.close()
+    execute("INSERT INTO module (ModuleName) VALUES (%s)", (module_name,))
+
 
 def update_module(module_id: int, module_name: str):
-    conn = get_connection()
-    cursor = conn.cursor()
-    cursor.execute("UPDATE module SET ModuleName = %s WHERE ModuleId = %s", (module_name, module_id))
-    conn.commit()
-    conn.close()
+    execute("UPDATE module SET ModuleName = %s WHERE ModuleId = %s", (module_name, module_id))
+
 
 def delete_module(module_id: int):
-    conn = get_connection()
-    cursor = conn.cursor()
-    cursor.execute("DELETE FROM module WHERE ModuleId = %s", (module_id,))
-    conn.commit()
-    conn.close()
+    execute("DELETE FROM module WHERE ModuleId = %s", (module_id,))

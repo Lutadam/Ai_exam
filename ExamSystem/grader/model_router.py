@@ -1,17 +1,17 @@
 # backend/grader/model_router.py
-from grader.modules.c_programming.langraph import graph as c_graph
-from grader.modules.database.langgraph import graph as db_graph
-from grader.modules.python_programming.langgraph import graph as python_graph
-from grader.modules.risk_management.langgraph import graph as risk_graph
-from grader.modules.oop_java.langgraph import graph as java_graph
+from grader.engine import build_graph
+from grader.subjects.c_programming import CONFIG as c_config
+from grader.subjects.database import CONFIG as db_config
+from grader.subjects.python_programming import CONFIG as python_config
+from grader.subjects.risk_management import CONFIG as risk_config
+from grader.subjects.oop_java import CONFIG as java_config
 
 SUPPORTED_MODULES = {
-    "C Programming Module": c_graph,
-    "Database Module": db_graph,
-    "Python Programming": python_graph,
-    "Risk management": risk_graph,
-    "OOP Java Module": java_graph
-
+    "C Programming Module": build_graph(c_config),
+    "Database Module": build_graph(db_config),
+    "Python Programming": build_graph(python_config),
+    "Risk management": build_graph(risk_config),
+    "OOP Java Module": build_graph(java_config),
 }
 
 def route_model(module_name: str):

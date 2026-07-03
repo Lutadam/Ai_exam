@@ -1,8 +1,12 @@
+import logging
+
 from db.services import student_service, student_exam_service
 from grader.model_router import route_model
 from grader.model_evaluator.rag_pipeline import  evaluate_llm_output
 
 # import threading
+
+logger = logging.getLogger(__name__)
 
 
 def process_grading(data: dict):
@@ -23,9 +27,26 @@ def process_grading(data: dict):
         "question_marks": question_data["QuestionMark"]
     }
 
-    result = graph.invoke(input_data)
-    if not result:
-        raise ValueError(f"LLM grading failed for question_id {data['question_id']}")
+    try:
+        result = graph.invoke(input_data)
+        if not result:
+            raise ValueError(f"LLM grading returned no result for question_id {data['question_id']}")
+    except Exception:
+        logger.exception("Automated grading failed for question_id=%s, exam_id=%s", data["question_id"], data["exam_id"])
+        student_service.update_student_answer(
+            user_id=data["user_id"],
+            exam_id=data["exam_id"],
+            question_id=data["question_id"],
+            answer=student_answer,
+            is_finalized=data.get("is_finalized", True),
+            score=0,
+            feedback="Automated grading is temporarily unavailable. This answer has been flagged for manual review.",
+            second_score=0,
+            second_feedback="",
+            needs_review=True,
+        )
+        student_exam_service.update_exam_status(data["user_id"], data["exam_id"], "pending")
+        return
 
     print("LLM grading result:", result)
 

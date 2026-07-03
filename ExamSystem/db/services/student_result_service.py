@@ -1,10 +1,8 @@
-from db.mysql_connect import get_connection
+from db.query_helpers import fetch_all
+
 
 def get_student_results(user_id: int, exam_id: int):
-    conn = get_connection()
-    cursor = conn.cursor(dictionary=True)
-    
-    cursor.execute("""
+    rows = fetch_all("""
         SELECT *
         FROM StudentAnswer sa
         JOIN exam e ON sa.ExamId = e.ExamId
@@ -12,10 +10,6 @@ def get_student_results(user_id: int, exam_id: int):
         JOIN module m ON e.ModuleId = m.ModuleId
         WHERE sa.UserId = %s AND e.ExamId = %s;
     """, (user_id, exam_id))
-
-    rows = cursor.fetchall()
-    cursor.close()
-    conn.close()
 
     if not rows:
         return {}

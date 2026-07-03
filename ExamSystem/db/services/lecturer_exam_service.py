@@ -1,33 +1,24 @@
-from db.mysql_connect import get_connection
 from typing import List, Dict, Any
 
+from db.query_helpers import fetch_all, fetch_one, fetch_scalar, execute, get_cursor
+
+
 def get_all_exams():
-    conn = get_connection()
-    cursor = conn.cursor(dictionary=True)
-    cursor.execute("""
+    return fetch_all("""
         SELECT e.ExamId, e.Title, e.Description, e.Duration, e.Status, e.CreatedAt, m.ModuleName, COUNT(q.QuestionId) AS QuestionCount
         FROM exam e
         JOIN module m ON e.ModuleId = m.ModuleId
         LEFT JOIN question q ON e.ExamId = q.ExamId
         GROUP BY e.ExamId
     """)
-    exams = cursor.fetchall()
-    conn.close()
-    return exams
+
 
 def get_total_students():
-    conn = get_connection()
-    cursor = conn.cursor()
-    cursor.execute("SELECT COUNT(*) FROM user WHERE UserRoleId = 3")
-    count = cursor.fetchone()[0]
-    conn.close()
-    return count
+    return fetch_scalar("SELECT COUNT(*) FROM user WHERE UserRoleId = 3")
+
 
 def add_question(exam_id: int, data: Dict[str, Any]):
-    conn = get_connection()
-    cursor = conn.cursor()
-    # Make sure all keys exist in data and types match your DB columns
-    cursor.execute("""
+    execute("""
         INSERT INTO question (QuestionName, QuestionMark, ModelAnswer, ModuleId, ExamId)
         VALUES (%s, %s, %s, %s, %s)
     """, (
@@ -37,190 +28,135 @@ def add_question(exam_id: int, data: Dict[str, Any]):
         data.get("moduleId"),
         exam_id
     ))
-    conn.commit()
-    conn.close()
     return {"message": "Question added successfully"}
 
-def delete_exam_with_auth(exam_id: int, username: str, password: str):
-    conn = get_connection()
-    cursor = conn.cursor(dictionary=True)
 
-    # Authenticate lecturer
-    cursor.execute("""
-        SELECT * FROM user WHERE Username = %s AND Password = %s AND UserRoleId = 2
-    """, (username, password))
-    user = cursor.fetchone()
-
-    if not user:
-        conn.close()
-        return None
-    
-    cursor.execute("DELETE FROM studentexam WHERE ExamId = %s", (exam_id,))
-    cursor.execute("DELETE FROM question WHERE ExamId = %s", (exam_id,))
-
-    # Delete all questions related to this exam first
-    cursor.execute("DELETE FROM question WHERE ExamId = %s", (exam_id,))
-
-    # Now delete the exam
-    cursor.execute("DELETE FROM exam WHERE ExamId = %s", (exam_id,))
-
-    conn.commit()
-    conn.close()
+def delete_exam(exam_id: int):
+    with get_cursor(commit=True) as cursor:
+        cursor.execute("DELETE FROM studentexam WHERE ExamId = %s", (exam_id,))
+        cursor.execute("DELETE FROM question WHERE ExamId = %s", (exam_id,))
+        cursor.execute("DELETE FROM exam WHERE ExamId = %s", (exam_id,))
     return {"message": "Exam deleted"}
 
 
 def get_questions_with_module_by_exam_id(exam_id: int):
-    conn = get_connection()
-    cursor = conn.cursor(dictionary=True)
-    cursor.execute("""
+    return fetch_all("""
         SELECT q.QuestionId, q.QuestionName, q.QuestionMark, q.ModelAnswer, m.ModuleName
         FROM question q
         JOIN module m ON q.ModuleId = m.ModuleId
         WHERE q.ExamId = %s
     """, (exam_id,))
-    questions = cursor.fetchall()
-    conn.close()
-    return questions
+
 
 def create_exam(exam_data: Dict[str, Any]):
-    conn = get_connection()
-    cursor = conn.cursor()
-    cursor.execute(
-        """
-        INSERT INTO exam (ModuleId, Title, Description, Duration, Status)
-        VALUES (%s, %s, %s, %s, %s)
-        """,
-        (
-            exam_data["moduleId"],
-            exam_data["title"],
-            exam_data["description"],
-            exam_data["duration"],
-            exam_data["status"],
-        )
-        
-    )
-    exam_id = cursor.lastrowid
-
-    cursor.execute("SELECT UserId from user WHERE UserRoleId=3")
-    students = cursor.fetchall()
-
-    for (student_id,) in students:
+    with get_cursor(commit=True) as cursor:
         cursor.execute(
             """
-            INSERT INTO studentexam (UserId, ExamId, Status, SubmittedAt)
-            VALUES (%s, %s, %s, %s)
+            INSERT INTO exam (ModuleId, Title, Description, Duration, Status)
+            VALUES (%s, %s, %s, %s, %s)
             """,
-            (student_id, exam_id, exam_data["status"], None,)
+            (
+                exam_data["moduleId"],
+                exam_data["title"],
+                exam_data["description"],
+                exam_data["duration"],
+                exam_data["status"],
+            )
         )
-    conn.commit()
-    conn.close()
+        exam_id = cursor.lastrowid
+
+        cursor.execute("SELECT UserId from user WHERE UserRoleId=3")
+        students = cursor.fetchall()
+
+        for (student_id,) in students:
+            cursor.execute(
+                """
+                INSERT INTO studentexam (UserId, ExamId, Status, SubmittedAt)
+                VALUES (%s, %s, %s, %s)
+                """,
+                (student_id, exam_id, exam_data["status"], None,)
+            )
     return exam_id
 
+
 def add_questions_to_exam(exam_id: int, questions: List[Dict[str, Any]]):
-    conn = get_connection()
-    cursor = conn.cursor()
+    with get_cursor(commit=True) as cursor:
+        for q in questions:
+            cursor.execute("""
+                INSERT INTO question (QuestionName, QuestionMark, ModelAnswer, ExamId, ModuleId)
+                VALUES (%s, %s, %s, %s, %s)
+            """, (
+                q.get("questionName"),
+                q.get("questionMark"),
+                q.get("modelAnswer", ""),
+                exam_id,
+                q.get("moduleId")  # IMPORTANT: moduleId must be present in question payload or fixed logic needed
+            ))
 
-    for q in questions:
-        # q is a dict here (from Pydantic model converted to dict on FastAPI side)
-        # Make sure the keys are exactly as expected
-        cursor.execute("""
-            INSERT INTO question (QuestionName, QuestionMark, ModelAnswer, ExamId, ModuleId)
-            VALUES (%s, %s, %s, %s, %s)
-        """, (
-            q.get("questionName"),
-            q.get("questionMark"),
-            q.get("modelAnswer", ""),
-            exam_id,
-            q.get("moduleId")  # IMPORTANT: moduleId must be present in question payload or fixed logic needed
-        ))
-
-    conn.commit()
-    conn.close()
 
 def get_modules():
-    conn = get_connection()
-    cursor = conn.cursor(dictionary=True)
-    cursor.execute("SELECT ModuleId, ModuleName FROM module")
-    modules = cursor.fetchall()
-    conn.close()
-    return modules
+    return fetch_all("SELECT ModuleId, ModuleName FROM module")
+
 
 def get_exam_by_id(exam_id: int):
-    conn = get_connection()
-    cursor = conn.cursor(dictionary=True)
+    with get_cursor(dictionary=True) as cursor:
+        cursor.execute("SELECT * FROM exam WHERE ExamId = %s", (exam_id,))
+        exam = cursor.fetchone()
 
-    cursor.execute("SELECT * FROM exam WHERE ExamId = %s", (exam_id,))
-    exam = cursor.fetchone()
+        cursor.execute("""
+            SELECT QuestionId, QuestionName, QuestionMark, ModelAnswer
+            FROM question
+            WHERE ExamId = %s
+        """, (exam_id,))
+        questions = cursor.fetchall()
 
-    cursor.execute("""
-        SELECT QuestionId, QuestionName, QuestionMark, ModelAnswer
-        FROM question
-        WHERE ExamId = %s
-    """, (exam_id,))
-    questions = cursor.fetchall()
-
-    conn.close()
     return {"exam": exam, "questions": questions}
 
-def update_exam(exam_id: int, title: str, description: str, duration: int, status: str):
-    conn = get_connection()
-    cursor = conn.cursor()
-    query = """
-    UPDATE exam
-    SET Title = %s,
-        Description = %s,
-        Duration = %s,
-        Status = %s
-    WHERE ExamId = %s
-    """
-    cursor.execute(query, (title, description, duration, status, exam_id))
 
-    update_studentexam_status_query = """
-    UPDATE studentexam
-    SET Status = %s
-    WHERE ExamId = %s
-    """
-    cursor.execute(update_studentexam_status_query, (status, exam_id))
-    
-    conn.commit()
-    conn.close()
+def update_exam(exam_id: int, title: str, description: str, duration: int, status: str):
+    with get_cursor(commit=True) as cursor:
+        cursor.execute("""
+            UPDATE exam
+            SET Title = %s,
+                Description = %s,
+                Duration = %s,
+                Status = %s
+            WHERE ExamId = %s
+        """, (title, description, duration, status, exam_id))
+
+        cursor.execute("""
+            UPDATE studentexam
+            SET Status = %s
+            WHERE ExamId = %s
+        """, (status, exam_id))
+
 
 def update_exam_questions(exam_id: int, questions: List[Dict[str, Any]]):
-    conn = get_connection()
-    cursor = conn.cursor()
+    with get_cursor(commit=True) as cursor:
+        # Delete old questions first
+        cursor.execute("DELETE FROM question WHERE ExamId = %s", (exam_id,))
 
-    # Delete old questions first
-    cursor.execute("DELETE FROM question WHERE ExamId = %s", (exam_id,))
+        # Insert new questions
+        for q in questions:
+            cursor.execute("""
+                INSERT INTO question (QuestionName, QuestionMark, ModelAnswer, ModuleId, ExamId)
+                VALUES (%s, %s, %s, %s, %s)
+            """, (
+                q.get("questionName"),
+                q.get("questionMark"),
+                q.get("modelAnswer", ""),
+                q.get("moduleId"),
+                exam_id
+            ))
 
-    # Insert new questions
-    for q in questions:
-        cursor.execute("""
-            INSERT INTO question (QuestionName, QuestionMark, ModelAnswer, ModuleId, ExamId)
-            VALUES (%s, %s, %s, %s, %s)
-        """, (
-            q.get("questionName"),
-            q.get("questionMark"),
-            q.get("modelAnswer", ""),
-            q.get("moduleId"),
-            exam_id
-        ))
-
-    conn.commit()
-    conn.close()
 
 def delete_question(question_id: int):
-    conn = get_connection()
-    cursor = conn.cursor()
-    cursor.execute("DELETE FROM question WHERE QuestionId = %s", (question_id,))
-    conn.commit()
-    conn.close()
+    execute("DELETE FROM question WHERE QuestionId = %s", (question_id,))
+
 
 def get_exam_results(exam_id):
-    conn = get_connection()
-    cursor = conn.cursor(dictionary=True)
-    
-    cursor.execute("""
-        SELECT 
+    return fetch_all("""
+        SELECT
             u.Username AS studentName,
             u.UserId,
             se.Status,
@@ -237,8 +173,3 @@ def get_exam_results(exam_id):
         WHERE se.ExamId = %s
         GROUP BY se.UserId, se.SubmittedAt, u.Username, u.UserId, se.Status
     """, (exam_id,))
-
-    results = cursor.fetchall()
-    conn.close()
-    return results
-

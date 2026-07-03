@@ -1,12 +1,12 @@
-from fastapi import APIRouter, HTTPException, Depends, Body
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from typing import List
 from db.services import admin_module_service, admin_user_service, admin_role_service
 from db.services.admin_user_service import delete_user as delete_user_by_id
-from db.services import auth_service
+from auth.dependencies import require_role
 
 
-router = APIRouter(prefix="/admin", tags=["Admin"])
+router = APIRouter(prefix="/admin", tags=["Admin"], dependencies=[Depends(require_role("Admin"))])
 
 # -------------------------------
 # MODULE MODELS & ENDPOINTS
@@ -24,27 +24,18 @@ def get_modules():
 
 @router.post("/modules")
 def create_module(module: ModuleBase):
-    try:
-        admin_module_service.create_module(module.ModuleName)
-        return {"message": "Module created"}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    admin_module_service.create_module(module.ModuleName)
+    return {"message": "Module created"}
 
 @router.put("/modules/{module_id}")
 def update_module(module_id: int, module: ModuleBase):
-    try:
-        admin_module_service.update_module(module_id, module.ModuleName)
-        return {"message": "Module updated"}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    admin_module_service.update_module(module_id, module.ModuleName)
+    return {"message": "Module updated"}
 
 @router.delete("/modules/{module_id}")
 def delete_module(module_id: int):
-    try:
-        admin_module_service.delete_module(module_id)
-        return {"message": "Module deleted"}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    admin_module_service.delete_module(module_id)
+    return {"message": "Module deleted"}
 
 
 # -------------------------------
@@ -65,31 +56,16 @@ def get_users():
 
 @router.post("/users")
 def create_user(user: UserBase):
-    try:
-        admin_user_service.create_user(user.Username, user.Password, user.UserRoleId)
-        return {"message": "User created"}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    admin_user_service.create_user(user.Username, user.Password, user.UserRoleId)
+    return {"message": "User created"}
 
 @router.put("/users/{user_id}")
 def update_user(user_id: int, user: UserBase):
-    try:
-        admin_user_service.update_user(user_id, user.Username, user.Password, user.UserRoleId)
-        return {"message": "User updated"}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    admin_user_service.update_user(user_id, user.Username, user.Password, user.UserRoleId)
+    return {"message": "User updated"}
 
 @router.post("/users/{user_id}/delete")
-def delete_user(user_id: int, data: dict = Body(...)):
-    username = data.get("username")
-    password = data.get("password")
-
-    if not username or not password:
-        raise HTTPException(status_code=400, detail="Username and password are required")
-
-    if not auth_service.verify_user_credentials(username, password):
-        raise HTTPException(status_code=401, detail="Invalid credentials")
-
+def delete_user(user_id: int):
     delete_user_by_id(user_id)
     return {"message": "User deleted successfully"}
 

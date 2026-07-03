@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from db.services import user_service
+from auth.jwt_utils import create_access_token
 
 router = APIRouter()
 
@@ -14,5 +15,11 @@ async def login_user(request: Request):
         return JSONResponse(status_code=400, content={"error": "Missing username or password"})
 
     user = user_service.authenticate_user(username, password)
-    return {"userId": user["UserId"], "username": user["Username"], "role": user["userRole"]}
+    token = create_access_token(user["UserId"], user["Username"], user["userRole"])
+    return {
+        "accessToken": token,
+        "userId": user["UserId"],
+        "username": user["Username"],
+        "role": user["userRole"],
+    }
 

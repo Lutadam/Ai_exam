@@ -1,10 +1,11 @@
-from fastapi import APIRouter, Request, HTTPException, Body
+from fastapi import APIRouter, Request, HTTPException, Body, Depends
 from fastapi.responses import JSONResponse
 from db.services import lecturer_exam_service
 from typing import List, Optional
 from pydantic import BaseModel
+from auth.dependencies import require_role
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_role("Teacher"))])
 
 # ========================== MODELS ==========================
 
@@ -100,21 +101,10 @@ def delete_question(question_id: int):
     lecturer_exam_service.delete_question(question_id)
     return {"message": "Question deleted"}
 
-# Delete exam with re-authentication
+# Delete exam (caller already authenticated as Teacher via JWT)
 @router.post("/lecturer/exams/{exam_id}/delete")
-async def delete_exam(exam_id: int, request: Request):
-    data = await request.json()
-    username = data.get("username")
-    password = data.get("password")
-    
-    if not username or not password:
-        raise HTTPException(status_code=400, detail="Missing credentials")
-
-    result = lecturer_exam_service.delete_exam_with_auth(exam_id, username, password)
-    
-    if not result:
-        return JSONResponse(status_code=401, content={"error": "Invalid lecturer credentials"})
-    
+def delete_exam(exam_id: int):
+    lecturer_exam_service.delete_exam(exam_id)
     return {"message": "Exam deleted successfully"}
 
 # Get module list

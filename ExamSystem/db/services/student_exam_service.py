@@ -1,35 +1,26 @@
 # services/student/student_exam_service.py
 
-from db.mysql_connect import get_connection
+from db.query_helpers import fetch_all, execute
+
 
 def create_or_activate_student_exam(user_id: int, exam_id: int):
-    conn = get_connection()
-    cursor = conn.cursor()
-    cursor.execute("""
+    execute("""
         INSERT INTO StudentExam (UserId, ExamId, Status)
         VALUES (%s, %s, 'active', NOW())
         ON DUPLICATE KEY UPDATE Status='active'
     """, (user_id, exam_id))
-    conn.commit()
-    cursor.close()
-    conn.close()
+
 
 def update_exam_status(user_id: int, exam_id: int, new_status: str):
-    conn = get_connection()
-    cursor = conn.cursor()
-    cursor.execute("""
+    execute("""
         UPDATE StudentExam SET Status=%s, SubmittedAt=NOW()
         WHERE UserId=%s AND ExamId=%s
     """, (new_status, user_id, exam_id))
-    conn.commit()
-    cursor.close()
-    conn.close()
+
 
 def get_student_exams(user_id: int):
-    conn = get_connection()
-    cursor = conn.cursor(dictionary=True)
-    cursor.execute("""
-        SELECT 
+    return fetch_all("""
+        SELECT
     e.ExamId,
     e.Title,
     m.ModuleName,
@@ -39,10 +30,10 @@ def get_student_exams(user_id: int):
     COALESCE(sa.SecondScore, 0) AS SecondScore,
     COALESCE(sq.TotalMark, 0) AS TotalMark,
     ROUND(
-        COALESCE(sa.SecondScore, 0) / NULLIF(sq.TotalMark, 0) * 100, 
+        COALESCE(sa.SecondScore, 0) / NULLIF(sq.TotalMark, 0) * 100,
         2
     ) AS Percentage,
-    CASE 
+    CASE
         WHEN se.Status = 'completed' THEN 1
         ELSE 0
     END AS Attempts
@@ -65,10 +56,3 @@ LEFT JOIN (
 
 WHERE se.UserId =%s
   AND se.Status IN ('active', 'upcoming', 'pending', 'completed', 'reviewing');""", (user_id,))
-    result = cursor.fetchall()
-    cursor.close()
-    conn.close()
-    return result
-
-
-

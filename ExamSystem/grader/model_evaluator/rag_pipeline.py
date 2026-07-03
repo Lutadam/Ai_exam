@@ -1,9 +1,12 @@
 # ragpipeline.py
+import logging
 import re
-from grader.model_evaluator.llm import generate_evaluation_prompt, gemma_llm 
+from grader.model_evaluator.llm import generate_evaluation_prompt, gemma_llm
 from grader.metrics import semantic_similarity, relevance, coherence, perplexity
 
-def evaluate_llm_output(module_name, question, student_answer, model_answer, llm_result,question_marks: int): 
+logger = logging.getLogger(__name__)
+
+def evaluate_llm_output(module_name, question, student_answer, model_answer, llm_result,question_marks: int):
     """
     Evaluates grading from LLM1–5 using LLM6.
     If student answer is empty, returns score 0 immediately.
@@ -18,12 +21,28 @@ def evaluate_llm_output(module_name, question, student_answer, model_answer, llm
 
     # Generate prompt for LLM6
     prompt = generate_evaluation_prompt(module_name, question, student_answer, model_answer, llm_result,question_marks)
-    response = gemma_llm.invoke(prompt)
+
+    try:
+        response = gemma_llm.invoke(prompt)
+    except Exception:
+        logger.exception("LLM6 evaluation call failed for module=%s", module_name)
+        return {
+            "needs_review": True,
+            "score": llm_result.get("score", 0),
+            "feedback": llm_result.get("feedback", "") or "Automated review evaluator is unavailable; falling back to the initial grading.",
+        }
 
     # Parse simple text output
     needs_review_match = re.search(r"Needs Review:\s*(True|False)", response, re.IGNORECASE)
     new_score_match = re.search(r"New Score:\s*(\d+(\.\d+)?)", response, re.IGNORECASE)
     new_feedback_match = re.search(r"New Feedback:\s*(.*)", response, re.IGNORECASE | re.DOTALL)
+
+    if not needs_review_match:
+        logger.warning("LLM6 response missing 'Needs Review' field; defaulting to True. Raw response: %r", response)
+    if not new_score_match:
+        logger.warning("LLM6 response missing 'New Score' field; falling back to previous score. Raw response: %r", response)
+    if not new_feedback_match:
+        logger.warning("LLM6 response missing 'New Feedback' field; falling back to previous feedback. Raw response: %r", response)
 
     needs_review = needs_review_match.group(1).lower() == "true" if needs_review_match else True
     new_score = float(new_score_match.group(1)) if new_score_match else llm_result.get("score", 0)
